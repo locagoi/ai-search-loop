@@ -37,8 +37,8 @@ Fix these values in your config before you judge anything, and do not move them 
   7-day result is a first read, not a verdict.
 - A prompt or page that was changed less than 14 days ago gets **no new change**. Two changes
   inside one window cannot be told apart.
-- A pattern (a gap type, a page type, a kind of change) becomes a **rule** only after at least
-  three judged experiments point the same way.
+- `MIN_EXPERIMENTS` — judged experiments that must point the same way before a pattern (a gap
+  type, a page type, a kind of change) becomes a **rule**.
 
 Choose the values from your own volume: with few engines and prompts, a small threshold
 measures noise.
@@ -61,7 +61,7 @@ Most important first, each with its evidence and the exact action on yes:
 
 - a follow-up change on a prompt that showed **no effect** after 14 days
 - a rewrite or rollback on a change that **did not work**
-- a new rule, once a pattern has three judged experiments behind it
+- a new rule, once a pattern has `MIN_EXPERIMENTS` judged experiments behind it
 
 Each proposal is short: the statement with its number, approve / reject, a link to the full
 report. Details belong in the report file, not in the message.
