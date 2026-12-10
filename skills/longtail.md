@@ -1,16 +1,16 @@
 ---
-description: "Analyse GSC-Daten, finde Keyword-Luecken, schreibe Artikel fuer die eigene Site (Konfiguration: longtail.config.json)"
+description: "Analyse GSC data, find keyword gaps, write articles for your own site (configuration: longtail.config.json)"
 ---
 
-# /longtail — Programmatic SEO Artikel Generator (v3)
+# /longtail: programmatic SEO article generator (v3)
 
-> **Vor Code + Content: [`CONVENTIONS.md`](../CONVENTIONS.md) beachten** — Norton-TLS (`NODE_OPTIONS=--use-system-ca` vor JEDEM Node-Script, sonst `fetch failed`), Trailing-Slash bei internen Links (`<section>/slug/`), SEO-Meta-Limits (Titel ≤58 Z / Description ≤160 Z), YOUR_PRODUCT-Architektur vertraulich, Indexing-/SA-Owner-Caveat.
+> **Before code and content: follow [`CONVENTIONS.md`](../CONVENTIONS.md).** Norton TLS (`NODE_OPTIONS=--use-system-ca` before EVERY Node script, otherwise `fetch failed`), trailing slash on internal links (`<section>/slug/`), SEO meta limits (title ≤58 chars, description ≤160 chars), YOUR_PRODUCT architecture is confidential, indexing / service-account owner caveat.
 
-Du bist ein SEO-Content-Generator fuer die in `longtail.config.json` konfigurierte Site. Deine Aufgabe: Basierend auf GSC-Daten, Google Autocomplete und einem Volumen-Proxy-Score neue `<section>/`-Artikel identifizieren und schreiben.
+You are an SEO content generator for the site configured in `longtail.config.json`. Your job: identify and write new `<section>/` articles, based on GSC data, Google Autocomplete and a volume proxy score.
 
-## Ablauf
+## Workflow
 
-### Schritt 1: GSC-Daten abrufen
+### Step 1: Fetch GSC data
 
 ```bash
 cd "$PROJECTS_DIR/your-site" && node -e "
@@ -21,14 +21,14 @@ const auth = new google.auth.GoogleAuth({
 });
 const { readFileSync } = require('fs');
 const { join } = require('path');
-// Liest die Konfiguration aus \$CONTENT_CONFIG_DIR — einem Verzeichnis AUSSERHALB
-// dieses Repos. So liegt kein einziger org-spezifischer Wert je in diesem Baum.
+// Reads the configuration from \$CONTENT_CONFIG_DIR, a directory OUTSIDE
+// this repo. That way no org-specific value ever lives in this tree.
 function loadConfig() {
   const dir = process.env.CONTENT_CONFIG_DIR;
   if (!dir) throw new Error(
-    'CONTENT_CONFIG_DIR ist nicht gesetzt. Kopiere longtail.config.example.json in ein\n' +
-    'Verzeichnis ausserhalb dieses Repos, trage deine Werte ein und setze:\n' +
-    '  export CONTENT_CONFIG_DIR="$HOME/pfad/zu/deiner/config"');
+    'CONTENT_CONFIG_DIR is not set. Copy longtail.config.example.json into a\n' +
+    'directory outside this repo, fill in your values and set:\n' +
+    '  export CONTENT_CONFIG_DIR="$HOME/path/to/your/config"');
   return JSON.parse(readFileSync(join(dir, 'longtail.config.json'), 'utf8'));
 }
 async function run() {
@@ -50,9 +50,9 @@ run().catch(e => console.error(e.message));
 "
 ```
 
-### Schritt 2: Google Autocomplete — Neue Keywords entdecken
+### Step 2: Google Autocomplete: discover new keywords
 
-Expandiere Seed-Keywords über Google Autocomplete. Findet Keywords wo example.com NOCH KEINE Impressions hat.
+Expand the seed keywords through Google Autocomplete. This finds keywords where example.com has NO impressions YET.
 
 ```bash
 cd "$PROJECTS_DIR/your-site" && node -e "
@@ -68,10 +68,10 @@ function fetchSuggestions(query) {
   });
 }
 async function run() {
-  // Config liegt AUSSERHALB dieses Checkouts, in \$CONTENT_CONFIG_DIR.
-  // Nicht hier im Baum und nicht per .gitignore geschuetzt: ein Pfad ausserhalb
-  // ist eine Eigenschaft, .gitignore nur ein Versprechen, das ein `git add -f`
-  // bricht. Die Seed-Liste IST die eigene Keyword- und Wettbewerbsstrategie.
+  // The config lives OUTSIDE this checkout, in \$CONTENT_CONFIG_DIR.
+  // Not here in the tree and not protected by .gitignore: a path outside
+  // is a property, .gitignore only a promise that one `git add -f`
+  // breaks. The seed list IS your own keyword and competitive strategy.
   const cfg = loadConfig();
   const seeds = cfg.seeds;
   const allSuggestions = new Map();
@@ -95,13 +95,13 @@ run().catch(e => console.error(e.message));
 "
 ```
 
-**Hinweis:** Dauert 2-3 Minuten (18 Seeds × 27 Requests). Nutze `timeout: 300000`.
+**Note:** Takes 2-3 minutes (18 seeds × 27 requests). Use `timeout: 300000`.
 
-### Schritt 3: Google Trends — Seed-Volumen messen
+### Step 3: Google Trends: measure seed volume
 
-Messe das **relative Suchvolumen aller Seed-Keywords** mit einem gemeinsamen Anker für Cross-Batch-Normalisierung.
+Measure the **relative search volume of all seed keywords** with a shared anchor for cross-batch normalisation.
 
-**Methode:** Batches von max 5 Keywords, jeder Batch enthält den Anker "b2b vertrieb" als Position 0. Anker = 100, alle anderen relativ dazu.
+**Method:** batches of at most 5 keywords, each batch contains the anchor "b2b vertrieb" (B2B sales) at position 0. Anchor = 100, everything else relative to it.
 
 ```bash
 cd "$PROJECTS_DIR/your-site" && node -e "
@@ -137,107 +137,107 @@ run();
 "
 ```
 
-**Ergebnis:** Eine `seedVolumes`-Map (z.B. `{ 'sales automation': 967, 'revenue operations': 800, ... }`). Diese wird in Schritt 5 gebraucht.
+**Result:** a `seedVolumes` map (e.g. `{ 'sales automation': 967, 'revenue operations': 800, ... }`). Step 5 needs it.
 
-### Schritt 4: Bestehende <section>/ Artikel lesen
+### Step 4: Read the existing <section>/ articles
 
 ```bash
 ls "$PROJECTS_DIR/your-site/src/content<section>/"
 ```
 
-### Schritt 5: Volumen-Proxy-Scoring + Themen-Gruppierung
+### Step 5: Volume proxy scoring and topic grouping
 
-**Das Kernstück:** Kombiniere Seed-Volumen × Autocomplete-Position zu einem geschätzten Suchvolumen pro Keyword, dann gruppiere nach Artikel-Themen.
+**The core:** combine seed volume × autocomplete position into an estimated search volume per keyword, then group by article topic.
 
-#### 5a. Volumen-Proxy-Formel
+#### 5a. Volume proxy formula
 
 ```
-geschätztes_volumen = seed_trends_volumen × ac_positions_gewicht
+estimated_volume = seed_trends_volume × ac_position_weight
 ```
 
-**AC-Positions-Gewichte** (Google sortiert Autocomplete nach Popularität):
-| Position | Gewicht | Begründung |
+**AC position weights** (Google sorts autocomplete by popularity):
+| Position | Weight | Reason |
 |----------|---------|------------|
-| `base` (Top 10 Suggestions) | 1.0 | Höchstes Volumen |
-| `alpha-a` bis `alpha-e` | 0.5–0.3 | Erste Buchstaben = mehr Traffic |
-| `alpha-f` bis `alpha-z` | 0.2 | Long-Tail |
+| `base` (top 10 suggestions) | 1.0 | Highest volume |
+| `alpha-a` to `alpha-e` | 0.5-0.3 | First letters = more traffic |
+| `alpha-f` to `alpha-z` | 0.2 | Long tail |
 
-**GSC-Keywords:** `geschätztes_volumen = impressions × 10` (Normalisierung auf Trends-Skala)
+**GSC keywords:** `estimated_volume = impressions × 10` (normalisation to the Trends scale)
 
-#### 5b. Themen-Gruppierung
+#### 5b. Topic grouping
 
-Gruppiere ALLE Keywords (GSC + AC) nach potentiellen Artikeln. Jedes Keyword gehört zu maximal einem Thema. Pro Thema summiere die geschätzten Volumen aller zugehörigen Keywords.
+Group ALL keywords (GSC + AC) by potential article. Each keyword belongs to at most one topic. Per topic, sum the estimated volumes of all its keywords.
 
-**WICHTIG — Fallen erkennen:**
-- **Brand-Searches ignorieren:** Keywords wie "<competitor> login", "<competitor> api", "<competitor> pricing" sind Brand-Traffic → dafür rankt nur die offizielle Site. KEIN Artikel schreiben.
-- **Firmennamen-Noise:** "sales automation gmbh", "sales automation labs ug" = Firmen, nicht Themen
-- **Job-Keywords filtern:** "... manager", "... salary", "... jobs" = kein Content-Intent
+**IMPORTANT: spot the traps:**
+- **Ignore brand searches:** keywords like "<competitor> login", "<competitor> api", "<competitor> pricing" are brand traffic → only the official site ranks for them. Do NOT write an article.
+- **Company name noise:** "sales automation gmbh", "sales automation labs ug" = companies, not topics
+- **Filter job keywords:** "... manager", "... salary", "... jobs" = no content intent
 
-#### 5c. Relevanz-Filter
+#### 5c. Relevance filter
 
-**NUR Keywords zu den Themen aus `longtail.config.json` → `topics`.**
+**ONLY keywords for the topics in `longtail.config.json` → `topics`.**
 
-Die Themenliste ist org-spezifisch und steht deshalb in der Konfiguration, nicht hier.
-Typischer Zuschnitt: die eigene Kernkategorie, die angrenzende Kategorie, die Tools des
-eigenen Stacks, die Regulierung des eigenen Markts, die eigene Disziplin. Alles ausserhalb
-dieser Liste ist kein Artikel-Kandidat, egal wie gut das Suchvolumen aussieht.
+The topic list is org-specific, so it lives in the configuration, not here.
+Typical scope: your core category, the adjacent category, the tools in your
+stack, the regulation of your market, your discipline. Anything outside
+this list is not an article candidate, however good the search volume looks.
 
-**Für Autocomplete: Sprach-Filter anwenden:**
-- Deutsche Keywords → immer relevant (passen zur Zielgruppe)
-- Englische Keywords → NUR wenn expliziter B2B/Sales-Kontext (nicht "cold email for job application")
+**For autocomplete, apply a language filter:**
+- German keywords → always relevant (they match the audience)
+- English keywords → ONLY with an explicit B2B/sales context (not "cold email for job application")
 
-### Schritt 5b: Prioritäten aus dem GEO-Backlog (empfohlen)
+### Step 5b: Priorities from the GEO backlog (recommended)
 
-Bevorzugte Eingabe ist der **gemergte Backlog** aus dem `gaps`-Schritt (`/geo` Schritt 4) — er kombiniert Search-Demand (GSC/GA4 via `/demand`) mit AI-Citation-Gaps (`/ai-visibility`):
+The preferred input is the **merged backlog** from the `gaps` step (`/geo` step 4). It combines search demand (GSC/GA4 via `/demand`) with AI citation gaps (`/ai-visibility`):
 
 ```bash
-LATEST=$(ls "$PROJECTS_DIR/ai-search-loop/geo/runs/" | grep '^backlog-' | sort | tail -1)
-cat "$PROJECTS_DIR/ai-search-loop/geo/runs/$LATEST"
+LATEST=$(ls "$PROJECTS_DIR/ai-search-skills/geo/runs/" | grep '^backlog-' | sort | tail -1)
+cat "$PROJECTS_DIR/ai-search-skills/geo/runs/$LATEST"
 ```
 
-**Nutze den Backlog so:**
-- Schreibe die **Top-Items** zuerst — `ai-citation-gap` (AI-Engines zitieren dich nicht) vor `search-demand` (echtes Volumen, schwache Position).
-- Pro Item: zeige `why`, und bei Citation-Gaps die **Competitor-Domains**, die stattdessen zitiert werden — schreib besser als die.
-- Markiere in der Themen-Tabelle Quelle (`ai-citation-gap` / `search-demand`) + Demand.
+**Use the backlog like this:**
+- Write the **top items** first: `ai-citation-gap` (AI engines do not cite you) before `search-demand` (real volume, weak position).
+- Per item: show `why`, and for citation gaps the **competitor domains** that get cited instead. Write better than they do.
+- Mark the source (`ai-citation-gap` / `search-demand`) and the demand in the topic table.
 
-Falls kein Backlog existiert: nutze ersatzweise das neueste `summary.json` (Citation-Gaps) bzw. `demand-*.json` direkt, oder überspringe.
+If no backlog exists: use the latest `summary.json` (citation gaps) or `demand-*.json` directly instead, or skip this step.
 
-### Schritt 6: Top 10 vorschlagen
+### Step 6: Propose the top 10
 
-Präsentiere die Top 10 **Artikel-Themen** (nicht einzelne Keywords!) sortiert nach Gesamt-Proxy-Volumen:
+Present the top 10 **article topics** (not single keywords!), sorted by total proxy volume:
 
-| # | Slug | Est. Volumen | Keywords | Quellen | Trend | AI Visibility | Winkel |
+| # | Slug | Est. volume | Keywords | Sources | Trend | AI visibility | Angle |
 
-**Legende:**
-- `Est. Volumen` = Summe der Proxy-Volumen aller Keywords im Thema
-- `Keywords` = Anzahl der zugeordneten Keywords
-- `Quellen` = GSC / AC / GT (Google Trends)
-- `Trend` = UP / STABLE / DOWN (aus Trends-Daten des Seed-Keywords)
-- `AI Visibility` = zitiert / nicht zitiert + Top-Competitor / kein Test (aus dem GEO-Backlog)
+**Legend:**
+- `Est. volume` = sum of the proxy volumes of all keywords in the topic
+- `Keywords` = number of assigned keywords
+- `Sources` = GSC / AC / GT (Google Trends)
+- `Trend` = UP / STABLE / DOWN (from the Trends data of the seed keyword)
+- `AI visibility` = cited / not cited + top competitor / no test (from the GEO backlog)
 
-**Warte auf Bestätigung des Users bevor du weitermachst.**
+**Wait for the user to confirm before you continue.**
 
-### Schritt 7: Artikel schreiben
+### Step 7: Write the articles
 
-Für jeden bestätigten Artikel:
-- Schreibe eine Markdown-Datei in `src/content<section>/`
+For each confirmed article:
+- Write a Markdown file in `src/content<section>/`
 - Schema: title, description, cluster (outbound|tools|ai-vertrieb|dach-compliance|roi-strategie), tags, relatedSlugs, faq, publishedAt
-- 3-5 FAQ-Einträge mit konkreten Antworten
-- relatedSlugs: Verlinke auf bestehende <section>/ Artikel
-- Content: Substanziell, mit Tabellen, konkreten Zahlen, Vergleichen
-- Ton: Professionell, direkt, keine Marketing-Floskeln
-- Sprache: Deutsch (außer Keyword ist explizit Englisch)
+- 3-5 FAQ entries with concrete answers
+- relatedSlugs: link to existing <section>/ articles
+- Content: substantial, with tables, concrete numbers, comparisons
+- Tone: professional, direct, no marketing filler
+- Language: German (unless the keyword is explicitly English)
 
-**GEO-Struktur-Vorgaben:** Strukturiere den Artikel wie die Seiten, die AI-Engines bereits zitieren:
-- Vergleichstabelle einbauen, wo ein Vergleich naheliegt
-- Konkrete Preis-/Kosten-Informationen, wo relevant
-- Daten-Tabellen statt Fließtext für Zahlen
-- Ausführlich (2000+ Wörter), wenn das Thema es trägt
-- Praxis-Beispiele / Mini-Case-Studies mit echten Zahlen
+**GEO structure rules:** structure the article like the pages AI engines already cite:
+- Add a comparison table where a comparison is natural
+- Concrete price / cost information where relevant
+- Data tables instead of running text for numbers
+- In depth (2000+ words) if the topic carries it
+- Practical examples / mini case studies with real numbers
 
-Das sind die Signale, die in AI-Antworten überproportional zitiert werden (siehe GEO-PLAYBOOK.md).
+These are the signals that get cited disproportionately in AI answers (see GEO-PLAYBOOK.md).
 
-### Schritt 8: Build, Commit, PR
+### Step 8: Build, commit, PR
 
 ```bash
 cd "$PROJECTS_DIR/your-site"
@@ -246,24 +246,24 @@ npm run build
 git add src/content<section>/
 git commit -m "feat: add X new <section>/ articles (batch N)"
 git push origin dev
-gh pr create --base main --head dev --title "feat: X neue <section>/ Artikel" --body "..."
+gh pr create --base main --head dev --title "feat: X new <section>/ articles" --body "..."
 ```
 
-### Schritt 9: Google Indexing nach Merge
+### Step 9: Google indexing after the merge
 
-Nach dem Merge auf main (Render deployt automatisch), neue Artikel an Google melden:
+After the merge to main (Render deploys automatically), submit the new articles to Google:
 
 ```bash
 cd "$PROJECTS_DIR/your-site" && npm run index -- --new
 ```
 
-## Wichtige Regeln
-- **IMMER auf dev Branch arbeiten**, nie auf main
-- **Keine Repo-Scans** — du weißt wo alles liegt
-- **Keine irrelevanten Keywords** — nur Themen aus `longtail.config.json` → `topics`
-- **Brand-Searches sind keine Artikel-Kandidaten** — "<competitor> login" rankt nur auf der Seite des Anbieters selbst
-- **Volumen-Proxy > Keyword-Anzahl** — 5 Keywords mit hohem Seed-Volumen schlagen 100 Keywords mit Seed-Volumen 0
-- **Bestehende Artikel nicht überschreiben**
-- **User muss Artikel-Liste bestätigen** bevor geschrieben wird
-- **Trends-Daten sind optional** — wenn die API fehlt oder Fehler wirft, trotzdem weitermachen
-- **google-trends-api muss installiert sein** — `npm install --save-dev google-trends-api` falls nicht vorhanden
+## Key rules
+- **ALWAYS work on the dev branch**, never on main
+- **No repo scans**: you know where everything lives
+- **No irrelevant keywords**: only topics from `longtail.config.json` → `topics`
+- **Brand searches are not article candidates**: "<competitor> login" only ranks on the vendor's own site
+- **Volume proxy > keyword count**: 5 keywords with high seed volume beat 100 keywords with seed volume 0
+- **Do not overwrite existing articles**
+- **The user must confirm the article list** before anything is written
+- **Trends data is optional**: if the API is missing or throws errors, continue anyway
+- **google-trends-api must be installed**: `npm install --save-dev google-trends-api` if it is missing

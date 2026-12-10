@@ -1,5 +1,6 @@
 // Zero-dependency tests for the pure GEO helpers. Run: npm test
 import { domainsIn, computeDelta, strikingDistance, buildBacklog, isEmptyAnswer, engineHealth, citationRate, classify, isMeasured } from '../geo/lib.mjs';
+import { scanLine } from '../scripts/check-generic.mjs';
 
 let failed = 0;
 const eq = (got, want, msg) => {
@@ -138,6 +139,17 @@ const oldFormat = [{ engine: 'a', prompt: 'p1', cited: true }, { engine: 'a', pr
 const cmp = computeDelta(oldFormat, oneRun);
 eq([cmp.comparable, cmp.delta], [false, null], 'Vorlauf ohne domains = nicht vergleichbar, kein erfundener Sprung');
 ok(cmp.prevMeasured === 0, 'und der Grund steht im Ergebnis: 0 gemessene Zeilen');
+
+console.log('template guard: public product URLs');
+// Failing fixtures are assembled at runtime so the guard scanning this file does not flag them.
+const url = (rest) => 'https:/' + '/' + rest;
+const domainHits = (line) => scanLine(line).filter((h) => h.rule.name === 'Hardcoded non-placeholder domain').map((h) => h.hit);
+eq(domainHits('claude mcp add --transport http gtm-goat https://app.cegtec.net/api/mcp'), [], 'public MCP endpoint is allowed');
+eq(domainHits('[app.cegtec.net/register](https://app.cegtec.net/register?utm_source=github&utm_medium=repo&utm_campaign=ai-search-skills) ([docs](https://www.cegtec.net/en/gtm-goat/docs/interfaces/connecting-agents/?utm_source=github))'), [], 'register + docs links with UTM are allowed');
+eq(domainHits('url = "https://research-agent.net/mcp/" and https://research-agent.net/'), [], 'research-agent.net root + /mcp/ are allowed');
+eq(domainHits(`url = "${url('app.cegtec.net/api/mcp/<key>')}"`), [url('app.cegtec.net/api/mcp/')], 'a key appended to the MCP URL fails');
+eq(domainHits(url('app.cegtec.net/api/mcp/abc123def456')), [url('app.cegtec.net/api/mcp/abc123def456')], 'a literal key in the MCP URL fails');
+eq(domainHits(`see https://github.com/x then ${url('live-site.io/page')}`), [url('live-site.io/page')], 'every URL on a line is checked, not only the first');
 
 console.log(`\n${failed ? `FAILED: ${failed} assertion(s)` : 'All tests passed'}`);
 process.exit(failed ? 1 : 0);

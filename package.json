@@ -1,5 +1,5 @@
 {
-  "name": "ai-search-loop",
+  "name": "ai-search-skills",
   "version": "1.0.0",
   "description": "Self-contained GEO (Generative Engine Optimization) toolkit for Claude Code: scan, analytics, citation tracking, content gaps, and measurement.",
   "type": "module",
