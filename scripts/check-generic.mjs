@@ -12,6 +12,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 const withHistory = process.argv.includes('--history');
 
@@ -19,7 +20,21 @@ const withHistory = process.argv.includes('--history');
 // scripts legitimately call. Anything else that looks like a live site fails.
 const ALLOWED = /example\.com|example\.org|yourdomain|yoursite|your-site|YOUR_[A-Z0-9_]+|<your[^>]*>|<competitor[^>]*>|<section>|<cluster>|localhost|schema\.org|openrouter\.ai|openai\.com|github\.com|claude\.com|anthropic\.com|google\.com|stripe\.com|npmjs\.com|nodejs\.org|developers\.google\.com|w3\.org|fonts\.g|creativecommons\.org|googleapis\.com|llmstxt\.org|suggestqueries\.google\.com|search\.google\.com|perplexity\.ai|clarity\.microsoft\.com|analytics\.google\.com|json-schema\.org/;
 
-const RULES = [
+// Public product URLs the README may name, matched against the WHOLE URL (not just the
+// host), so a workspace key appended to a path, e.g. .../api/mcp/<key>, still fails.
+export const PUBLIC_URLS = [
+  /^https:\/\/app\.cegtec\.net\/api\/mcp$/,
+  /^https:\/\/app\.cegtec\.net\/register(\?[A-Za-z0-9_=&.-]*)?$/,
+  /^https:\/\/www\.cegtec\.net\/en\/gtm-goat\/docs\/[A-Za-z0-9\/_-]*(\?[A-Za-z0-9_=&.-]*)?$/,
+  /^https:\/\/research-agent\.net\/(\?[A-Za-z0-9_=&.-]*)?$/,
+  /^https:\/\/research-agent\.net\/mcp\/$/,
+];
+
+// Full URL (host + path + query) for the domain rule; stops at whitespace, quotes,
+// brackets and angle brackets so Markdown, JSON and TOML contexts all end cleanly.
+const URL_RE = /https?:\/\/(?!localhost)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+[^\s)"'<>\]`]*/g;
+
+export const RULES = [
   {
     name: 'Real email address',
     why: 'Use an example.com address or a placeholder, never a working mailbox.',
@@ -47,6 +62,29 @@ const RULES = [
   },
 ];
 
+// All findings for one line. The domain rule checks every URL on the line: a host on
+// ALLOWED passes, a URL on PUBLIC_URLS passes, anything else is a finding.
+export function scanLine(line) {
+  const hits = [];
+  for (const rule of RULES) {
+    if (rule.name === 'Hardcoded non-placeholder domain') {
+      for (const m of line.matchAll(URL_RE)) {
+        const url = m[0].replace(/[.,;:]+$/, '');
+        const host = url.match(rule.re)[0];
+        if (ALLOWED.test(host)) continue;
+        if (PUBLIC_URLS.some((re) => re.test(url))) continue;
+        hits.push({ rule, hit: url });
+      }
+      continue;
+    }
+    const m = line.match(rule.re);
+    if (!m) continue;
+    if (ALLOWED.test(m[0])) continue;
+    hits.push({ rule, hit: m[0] });
+  }
+  return hits;
+}
+
 const BINARY = /\.(png|jpe?g|gif|webp|svg|ico|pdf|woff2?)$/i;
 
 // Default target is the WORKING TREE, not a commit: a guard that only reads committed
@@ -69,48 +107,50 @@ function show(ref, file) {
   } catch { return ''; }
 }
 
-const refs = withHistory
-  ? execFileSync('git', ['rev-list', '--all'], { encoding: 'utf8' }).split('\n').filter(Boolean)
-  : [null]; // null = working tree
+function main() {
+  const refs = withHistory
+    ? execFileSync('git', ['rev-list', '--all'], { encoding: 'utf8' }).split('\n').filter(Boolean)
+    : [null]; // null = working tree
 
-console.log(`Template guard — scanning ${withHistory ? `${refs.length} commits` : 'working tree'}\n`);
+  console.log(`Template guard — scanning ${withHistory ? `${refs.length} commits` : 'working tree'}\n`);
 
-const findings = [];
-const seen = new Set();
-for (const ref of refs) {
-  for (const file of files(ref)) {
-    // The guard itself and the example config describe the patterns; skip them.
-    if (file === 'scripts/check-generic.mjs') continue;
-    const text = show(ref, file);
-    text.split('\n').forEach((line, i) => {
-      for (const rule of RULES) {
-        const m = line.match(rule.re);
-        if (!m) continue;
-        if (ALLOWED.test(m[0])) continue;
-        const key = `${rule.name}|${file}|${m[0]}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        findings.push({ rule, file, line: i + 1, hit: m[0] });
-      }
-    });
+  const findings = [];
+  const seen = new Set();
+  for (const ref of refs) {
+    for (const file of files(ref)) {
+      // The guard itself and the example config describe the patterns; skip them.
+      if (file === 'scripts/check-generic.mjs') continue;
+      const text = show(ref, file);
+      text.split('\n').forEach((line, i) => {
+        for (const { rule, hit } of scanLine(line)) {
+          const key = `${rule.name}|${file}|${hit}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          findings.push({ rule, file, line: i + 1, hit });
+        }
+      });
+    }
   }
+
+  const byRule = new Map();
+  for (const f of findings) byRule.set(f.rule.name, [...(byRule.get(f.rule.name) || []), f]);
+
+  for (const rule of RULES) {
+    const hits = byRule.get(rule.name) || [];
+    if (!hits.length) { console.log(`  ok    ${rule.name}`); continue; }
+    console.log(`  FOUND ${rule.name} — ${hits.length}`);
+    console.log(`        ${rule.why}`);
+    for (const h of hits.slice(0, 6)) console.log(`        ${h.file}:${h.line}  ${h.hit.slice(0, 80)}`);
+    if (hits.length > 6) console.log(`        … and ${hits.length - 6} more`);
+  }
+
+  console.log();
+  if (findings.length) {
+    console.log(`FAILED: ${findings.length} org-specific value(s). Replace with a placeholder or move to config.`);
+    process.exit(1);
+  }
+  console.log('Clean — nothing org-specific found.');
 }
 
-const byRule = new Map();
-for (const f of findings) byRule.set(f.rule.name, [...(byRule.get(f.rule.name) || []), f]);
-
-for (const rule of RULES) {
-  const hits = byRule.get(rule.name) || [];
-  if (!hits.length) { console.log(`  ok    ${rule.name}`); continue; }
-  console.log(`  FOUND ${rule.name} — ${hits.length}`);
-  console.log(`        ${rule.why}`);
-  for (const h of hits.slice(0, 6)) console.log(`        ${h.file}:${h.line}  ${h.hit.slice(0, 80)}`);
-  if (hits.length > 6) console.log(`        … and ${hits.length - 6} more`);
-}
-
-console.log();
-if (findings.length) {
-  console.log(`FAILED: ${findings.length} org-specific value(s). Replace with a placeholder or move to config.`);
-  process.exit(1);
-}
-console.log('Clean — nothing org-specific found.');
+// Run only as a script; test/run.mjs imports scanLine without scanning the tree.
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main();
