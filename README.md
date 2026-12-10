@@ -46,7 +46,8 @@ Two loops, one repo:
  │   ├─ /demand        ← analytics: GSC search demand + GA4 engagement + Clarity behavior
  │   ├─ /ai-visibility ← measure: citation rate + run-over-run delta + per-lane sensor health
  │   │   └─ gaps.mjs   ← merge demand + citation gaps → one ranked content backlog
- │   └─ /longtail      ← content: write the data-rich, citable article for each backlog item
+ │   ├─ /longtail      ← content: write the data-rich, citable article for each backlog item
+ │   └─ /geo-optimize  ← learn: did each published fix change citations after 7 and 14 days?
  └─ publish        ← 🔔 gate 2: review the RENDERED piece in the PR → merge, index, measure
 ```
 
@@ -92,7 +93,7 @@ export PROJECTS_DIR="$HOME/Projects"     # macOS/Linux  (Windows: setx PROJECTS_
 | `pipeline/state.example.json` | the pipeline state schema (copy it, commit your `state.json`) | nothing |
 | `longtail.config.example.json` | seeds, topic scope and site settings for `/longtail` (copy to `longtail.config.json`, gitignored) | nothing |
 | `scripts/check-generic.mjs` | template guard — fails CI on anything org-specific | nothing |
-| `skills/*.md` | the slash-commands: `pipeline`, `ideation`, `geo`, `scan`, `demand`, `ai-visibility`, `longtail` | — |
+| `skills/*.md` | the slash-commands: `pipeline`, `ideation`, `geo`, `scan`, `demand`, `ai-visibility`, `longtail`, `geo-optimize` | — |
 | `GEO-PLAYBOOK.md`, `STRATEGY.md`, `CONVENTIONS.md` | the why + your templates | — |
 
 ## What you bring (per step)
@@ -105,6 +106,7 @@ export PROJECTS_DIR="$HOME/Projects"     # macOS/Linux  (Windows: setx PROJECTS_
 | `/ai-visibility` | an [OpenRouter](https://openrouter.ai) key (`OPENROUTER_API_KEY`); verify model ids in `geo/prompts.json` |
 | `/demand` | Google service account (`GSC_CREDENTIALS_FILE`, `GSC_SITE`, optional `GA4_PROPERTY_ID`) + a Clarity MCP |
 | `/longtail` | your own site (assumes Astro) + a publishing path + `CONTENT_CONFIG_DIR` (see below) |
+| `/geo-optimize` | scheduled `/ai-visibility` runs + an intervention log you keep (one line per published change) |
 
 Secrets go in env vars or a folder **outside** the repo — nothing here reads a hard-coded key.
 
