@@ -173,9 +173,9 @@ Schedule `/geo full` (weekly is plenty) with Claude Code's `/schedule` or any cr
 
 ## Runs in GTM GOAT
 
-These plays run natively in GTM GOAT; with any agent via the GTM GOAT MCP. They live in the canonical repo [gtm-outbound-skills](https://github.com/locagoi/gtm-outbound-skills):
+This play runs natively in GTM GOAT; with any agent via the GTM GOAT MCP. It composes modules from [gtm-outbound-skills](https://github.com/locagoi/gtm-outbound-skills/tree/main/gtm/modules):
 
-- [geo-weekly](https://github.com/locagoi/gtm-outbound-skills/tree/main/gtm/plays/geo-weekly): weekly AI search mentions, gaps and page drafts for approval
+- [geo-weekly](plays/geo-weekly/SKILL.md): weekly AI search mentions, gaps and page drafts for approval
 
 ## License
 
