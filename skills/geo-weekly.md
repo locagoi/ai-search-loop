@@ -79,20 +79,20 @@ steps:
     check: "KPI in the result with the previous week; one lesson (which page or source brought a new mention) stored"
 ---
 
-# GEO weekly
+# /geo-weekly: measure AI search mentions every week
 
-Runs natively in GTM GOAT; with any agent via the GTM GOAT MCP. Start: [create a workspace](https://app.cegtec.net/register?utm_source=github&utm_medium=repo&utm_campaign=ai-search-skills&utm_content=geo-weekly), then connect your agent as described in the repo README.
+Runs natively in GTM GOAT; with any agent via the GTM GOAT MCP. Start: [create a workspace](https://app.cegtec.net/register?utm_source=github&utm_medium=repo&utm_campaign=ai-search-skills&utm_content=geo-weekly), then connect your agent as described in the [repo README](../README.md).
 
-## Composition
+## Uses
 
-This play composes these modules, in order:
+It uses these GTM GOAT modules:
 
 - [01-knowledge-from-customer-data](https://github.com/locagoi/gtm-outbound-skills/blob/main/gtm/modules/01-knowledge-from-customer-data.md)
 - [10-measure-and-scale-winners](https://github.com/locagoi/gtm-outbound-skills/blob/main/gtm/modules/10-measure-and-scale-winners.md)
 
 ## Purpose
 
-Once a week it is measured in how many target prompts an AI search names the workspace, and for the largest gaps one page each is drafted that answers the question better than the source cited so far. Publishing only after the owner's approval; measuring is automatic. The skill is the process behind the workflow template "GEO weekly". For the local toolkit see the [skills in this repo](../../skills/).
+Once a week it is measured in how many target prompts an AI search names the workspace, and for the largest gaps one page each is drafted that answers the question better than the source cited so far. Publishing only after the owner's approval; measuring is automatic. The skill is the process behind the workflow template "GEO weekly". Without GTM GOAT, the local skills [scan](scan.md), [ai-visibility](ai-visibility.md) and [geo](geo.md) cover the same loop.
 
 ## Steps
 

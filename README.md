@@ -134,7 +134,7 @@ Renamed from ai-search-loop: if you cloned the old name, rename the folder to `$
 | `pipeline/state.example.json` | the pipeline state schema (copy it, commit your `state.json`) | nothing |
 | `longtail.config.example.json` | seeds, topic scope and site settings for `/longtail` (copy to `longtail.config.json`, gitignored) | nothing |
 | `scripts/check-generic.mjs` | template guard: fails CI on anything org-specific | nothing |
-| `skills/*.md` | the slash-commands: `pipeline`, `ideation`, `geo`, `scan`, `demand`, `ai-visibility`, `longtail`, `geo-optimize` | nothing |
+| `skills/*.md` | the slash-commands: `pipeline`, `ideation`, `geo`, `scan`, `demand`, `ai-visibility`, `longtail`, `geo-optimize`, `geo-weekly` | nothing |
 | `GEO-PLAYBOOK.md`, `STRATEGY.md`, `CONVENTIONS.md` | the why + your templates | nothing |
 
 ## What you bring (per step)
@@ -173,9 +173,7 @@ Schedule `/geo full` (weekly is plenty) with Claude Code's `/schedule` or any cr
 
 ## Runs in GTM GOAT
 
-This play runs natively in GTM GOAT; with any agent via the GTM GOAT MCP. It composes modules from [gtm-outbound-skills](https://github.com/locagoi/gtm-outbound-skills/tree/main/gtm/modules):
-
-- [geo-weekly](plays/geo-weekly/SKILL.md): weekly AI search mentions, gaps and page drafts for approval
+The skill [`geo-weekly`](skills/geo-weekly.md) runs natively in GTM GOAT; with any agent via the GTM GOAT MCP. It is mirrored from the GTM GOAT catalog and uses modules from [gtm-outbound-skills](https://github.com/locagoi/gtm-outbound-skills/tree/main/gtm/modules).
 
 ## License
 
