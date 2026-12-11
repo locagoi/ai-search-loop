@@ -171,6 +171,12 @@ Schedule `/geo full` (weekly is plenty) with Claude Code's `/schedule` or any cr
 - **`/ai-visibility` reports sensor health before it reports a rate.** An engine can answer HTTP 200 with an empty body; scored naively that reads as "we were not cited" and silently drags the rate down. Empty and errored asks are excluded from the denominator and reported separately, and any dead lane marks the whole run `UNTRUSTWORTHY`. Never report a rate from a run with a dead lane as a trend.
 - `geo/runs/`, `data/`, `logs/` are runtime output (gitignored).
 
+## Runs in GTM GOAT
+
+These plays run natively in GTM GOAT; with any agent via the GTM GOAT MCP. They live in the canonical repo [gtm-outbound-skills](https://github.com/locagoi/gtm-outbound-skills):
+
+- [geo-weekly](https://github.com/locagoi/gtm-outbound-skills/tree/main/gtm/plays/geo-weekly): weekly AI search mentions, gaps and page drafts for approval
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
